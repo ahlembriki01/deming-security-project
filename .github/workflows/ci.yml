@@ -1,0 +1,32 @@
+name: CI - Build and Security Scan
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate Kubernetes YAML files
+        run: |
+          for f in *.yaml; do
+            echo "Checking $f"
+            python3 -c "import yaml, sys; list(yaml.safe_load_all(open('$f')))" || exit 1
+          done
+
+      - name: Build Docker image
+        run: docker build -t deming:ci-test .
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'deming:ci-test'
+          format: 'table'
+          exit-code: '0'
+          severity: 'CRITICAL,HIGH'
